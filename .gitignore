@@ -36,6 +36,15 @@ out/
 ### VS Code ###
 .vscode/
 
+### Node / 前端 mono-repo ###
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+*.local
+logs/
+npm-debug.log*
+
 ### 运行时产物 ###
 uploads/
 *.log
