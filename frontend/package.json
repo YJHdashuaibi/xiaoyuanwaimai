@@ -1,0 +1,24 @@
+{
+  "name": "xiaoyuanwaimai-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "校园外卖点餐平台前端（Vue3 + Vite + Element Plus + Pinia；总端门户 + 学生端/商家端/管理端三应用 + 共享层）",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:portal": "npm run dev -w @xiaoyuanwaimai/portal",
+    "dev:student": "npm run dev -w @xiaoyuanwaimai/student",
+    "dev:merchant": "npm run dev -w @xiaoyuanwaimai/merchant",
+    "dev:admin": "npm run dev -w @xiaoyuanwaimai/admin",
+    "build:portal": "npm run build -w @xiaoyuanwaimai/portal",
+    "build:shared": "npm run build -w @xiaoyuanwaimai/shared",
+    "build:student": "npm run build -w @xiaoyuanwaimai/student",
+    "build:merchant": "npm run build -w @xiaoyuanwaimai/merchant",
+    "build:admin": "npm run build -w @xiaoyuanwaimai/admin"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

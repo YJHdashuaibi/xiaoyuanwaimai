@@ -1,0 +1,6 @@
+export { default as Amount } from './Amount.vue'
+export { default as StatusTag } from './StatusTag.vue'
+export { default as ImageUpload } from './ImageUpload.vue'
+export { default as RichEditor } from './RichEditor.vue'
+export { default as IdentityBar } from './IdentityBar.vue'
+export { default as DishImage } from './DishImage.vue'

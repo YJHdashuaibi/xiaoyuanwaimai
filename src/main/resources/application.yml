@@ -1,0 +1,49 @@
+# =============================================================================
+# 校园外卖点餐平台 后端应用配置
+# =============================================================================
+spring:
+  application:
+    name: xiaoyuanwaimai
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 数据库：数据库设计文档 §1，utf8mb4
+    url: jdbc:mysql://localhost:3306/xiaoyuanwaimai?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+# MyBatis-Plus（系统设计文档 D-10 逻辑删除 / D-08 乐观锁 / 分页）
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# JWT（NFR-05 / D-05：HS256，24h；生产环境务必通过环境变量 JWT_SECRET 注入）
+jwt:
+  secret: ${JWT_SECRET:dev-only-change-me-in-production-0123456789abcdef}
+  expire-ms: 86400000
+  header: Authorization
+  prefix: Bearer
+
+# 文件存储（D-14：本地落盘 /uploads，预留 FileStorage 接口演进 OSS）
+file:
+  storage:
+    base-path: ./uploads
+    url-prefix: /uploads

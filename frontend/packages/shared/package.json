@@ -1,0 +1,11 @@
+{
+  "name": "@xiaoyuanwaimai/shared",
+  "version": "1.0.0",
+  "private": true,
+  "main": "src/index.js",
+  "scripts": {},
+  "peerDependencies": {
+    "axios": "^1.7.0",
+    "element-plus": "^2.8.0"
+  }
+}
