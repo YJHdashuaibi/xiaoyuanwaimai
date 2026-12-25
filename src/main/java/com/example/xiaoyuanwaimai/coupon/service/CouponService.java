@@ -25,4 +25,7 @@ public interface CouponService {
 
     /** 学生端：查询指定店铺生效中且在活动期内的券列表 */
     List<CouponVO> listActiveByShopId(Long shopId);
+
+    /** 学生端会员中心：查询全平台生效中且在活动期内的会员专享券（B-10，含店铺名称） */
+    List<CouponVO> listActiveMemberCoupons();
 }

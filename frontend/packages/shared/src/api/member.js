@@ -13,3 +13,8 @@ export function getMyMember() {
 export function openMember(cycleType) {
   return request.post('/member/open', { cycleType })
 }
+
+// 会员中心：全平台生效中会员专享券列表（含店铺名称）
+export function getMemberCoupons() {
+  return request.get('/member/coupons')
+}

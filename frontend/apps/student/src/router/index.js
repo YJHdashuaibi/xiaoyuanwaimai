@@ -76,6 +76,11 @@ const routes = [
     path: '/mine',
     name: 'mine',
     component: () => import('../views/Mine.vue')
+  },
+  {
+    path: '/member',
+    name: 'member',
+    component: () => import('../views/Member.vue')
   }
 ]
 

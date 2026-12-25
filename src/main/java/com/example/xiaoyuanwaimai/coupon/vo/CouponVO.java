@@ -17,6 +17,9 @@ public class CouponVO {
 
     private Long shopId;
 
+    /** 店铺名称（会员中心跨店展示用，非会员专享券列表时可不填） */
+    private String shopName;
+
     private String name;
 
     /** 使用门槛（分） */

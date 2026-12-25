@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 优惠券服务实现（B-05）
@@ -94,6 +96,28 @@ public class CouponServiceImpl implements CouponService {
                 .toList();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<CouponVO> listActiveMemberCoupons() {
+        LocalDateTime now = LocalDateTime.now();
+        List<Coupon> coupons = couponMapper.selectList(new LambdaQueryWrapper<Coupon>()
+                .eq(Coupon::getMemberOnly, 1)
+                .eq(Coupon::getStatus, StatusConstant.ENABLED)
+                .and(w -> w.isNull(Coupon::getStartTime).or().le(Coupon::getStartTime, now))
+                .and(w -> w.isNull(Coupon::getEndTime).or().ge(Coupon::getEndTime, now))
+                .orderByAsc(Coupon::getThreshold));
+        if (coupons.isEmpty()) {
+            return List.of();
+        }
+        // 批量查出券所属店铺名（会员中心跨店铺展示）
+        List<Long> shopIds = coupons.stream().map(Coupon::getShopId).distinct().toList();
+        Map<Long, String> shopNames = shopMapper.selectBatchIds(shopIds).stream()
+                .collect(Collectors.toMap(Shop::getId, Shop::getName));
+        return coupons.stream()
+                .map(c -> toVO(c, shopNames.getOrDefault(c.getShopId(), "")))
+                .toList();
+    }
+
     /** 校验金额与活动时间区间：优惠额不得超过门槛，结束时间须晚于开始时间；memberOnly 仅允许 0/1 */
     private void validateRange(CouponForm form) {
         if (form.getMemberOnly() != null && !Integer.valueOf(0).equals(form.getMemberOnly())
@@ -133,6 +157,23 @@ public class CouponServiceImpl implements CouponService {
         return CouponVO.builder()
                 .id(c.getId())
                 .shopId(c.getShopId())
+                .name(c.getName())
+                .threshold(c.getThreshold())
+                .discount(c.getDiscount())
+                .status(c.getStatus())
+                .memberOnly(c.getMemberOnly())
+                .startTime(c.getStartTime())
+                .endTime(c.getEndTime())
+                .createTime(c.getCreateTime())
+                .build();
+    }
+
+    /** 带店铺名称的 VO（会员中心跨店铺展示用） */
+    private CouponVO toVO(Coupon c, String shopName) {
+        return CouponVO.builder()
+                .id(c.getId())
+                .shopId(c.getShopId())
+                .shopName(shopName)
                 .name(c.getName())
                 .threshold(c.getThreshold())
                 .discount(c.getDiscount())

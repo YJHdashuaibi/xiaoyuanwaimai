@@ -2,14 +2,16 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { memberApi } from '@xywm/shared'
+import { memberApi, fenToYuanNum } from '@xywm/shared'
 
 /**
  * 会员中心（B-10 会员服务）
- * 展示会员状态与权益，选择月卡/年卡开通；开通后商家发布的会员专享券可用、订单优先配送
+ * 介绍会员用处：会员专享券（跨店展示）与订单优先配送；选择月卡/年卡开通
  */
 const router = useRouter()
 const member = ref(null)
+const coupons = ref([])
+const couponLoading = ref(false)
 const loading = ref(false)
 const opening = ref(false)
 
@@ -18,7 +20,31 @@ const fetchMember = async () => {
     member.value = await memberApi.getMyMember()
   } catch (e) { /* 拦截器已提示 */ }
 }
-onMounted(fetchMember)
+
+const fetchCoupons = async () => {
+  couponLoading.value = true
+  try {
+    coupons.value = await memberApi.getMemberCoupons()
+  } catch (e) { /* 拦截器已提示 */ } finally {
+    couponLoading.value = false
+  }
+}
+
+onMounted(() => {
+  fetchMember()
+  fetchCoupons()
+})
+
+const goShop = (shopId) => {
+  if (shopId) {
+    router.push({ path: `/shop/${shopId}` })
+  }
+}
+
+const fmtValidity = (c) => {
+  if (!c.startTime || !c.endTime) return '不限使用时间'
+  return `${String(c.startTime).slice(5, 10)} ~ ${String(c.endTime).slice(5, 10)}`
+}
 
 const plans = [
   { cycleType: 'MONTH', name: '月度会员', desc: '30 天专享权益', price: '¥ 9.9', priceNote: '/ 月', tag: '热销' },
@@ -90,6 +116,74 @@ const fmtTime = (t) => (t ? String(t).replace('T', ' ').slice(0, 16) : '-')
         </div>
       </el-card>
 
+      <!-- 会员用处介绍 -->
+      <el-card class="section" shadow="never">
+        <template #header><span>成为会员，能为你做什么</span></template>
+        <div class="why-item">
+          <div class="why-index">01</div>
+          <div class="why-text">
+            <div class="why-title">每月省下更多外卖开支</div>
+            <div class="why-desc">多店铺会员专享满减券持续上新，叠加下单立省，吃得更好</div>
+          </div>
+        </div>
+        <div class="why-item">
+          <div class="why-index">02</div>
+          <div class="why-text">
+            <div class="why-title">高峰时段不再等</div>
+            <div class="why-desc">订单优先配送，商家优先出餐，比别人更快吃上热乎饭</div>
+          </div>
+        </div>
+        <div class="why-item">
+          <div class="why-index">03</div>
+          <div class="why-text">
+            <div class="why-title">一次开通，全平台通用</div>
+            <div class="why-desc">会员权益覆盖全校所有合作商家，无须单独办理</div>
+          </div>
+        </div>
+        <div class="why-item">
+          <div class="why-index">04</div>
+          <div class="why-text">
+            <div class="why-title">专属客服与售后保障</div>
+            <div class="why-desc">会员订单享有优先售后处理，问题更快解决</div>
+          </div>
+        </div>
+      </el-card>
+
+      <!-- 会员专享优惠券 -->
+      <el-card class="section" shadow="never">
+        <template #header>
+          <span class="coupon-header">
+            会员专享优惠券
+            <el-tag size="small" type="warning" effect="dark">开通即享</el-tag>
+          </span>
+        </template>
+        <div v-loading="couponLoading" class="coupon-list">
+          <div
+            v-for="c in coupons"
+            :key="c.id"
+            class="coupon-card"
+            @click="goShop(c.shopId)"
+          >
+            <div class="coupon-left">
+              <span class="coupon-discount">¥{{ fenToYuanNum(c.discount) }}</span>
+              <span class="coupon-threshold">满 ¥{{ fenToYuanNum(c.threshold) }} 可用</span>
+            </div>
+            <div class="coupon-right">
+              <div class="coupon-name-row">
+                <div class="coupon-name">{{ c.name }}</div>
+                <el-tag size="small" type="warning" effect="dark">会员专享</el-tag>
+              </div>
+              <div class="coupon-shop">{{ c.shopName }} · {{ fmtValidity(c) }}</div>
+            </div>
+          </div>
+          <el-empty
+            v-if="!couponLoading && coupons.length === 0"
+            description="暂无会员专享券，快去开通吧"
+            :image-size="72"
+          />
+        </div>
+      </el-card>
+
       <!-- 套餐选择 -->
       <el-card class="section" shadow="never">
         <template #header><span>选择套餐</span></template>
@@ -148,6 +242,35 @@ const fmtTime = (t) => (t ? String(t).replace('T', ' ').slice(0, 16) : '-')
 .benefit-text { flex: 1; }
 .benefit-title { font-size: 15px; font-weight: 600; }
 .benefit-desc { font-size: 13px; color: #888; margin-top: 2px; }
+.why-item { display: flex; gap: 12px; padding: 12px 4px; border-bottom: 1px solid #f5f5f5; }
+.why-item:last-child { border-bottom: none; }
+.why-index {
+  width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--brand), #ff9a4d);
+  color: #fff; font-size: 13px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+.why-title { font-size: 15px; font-weight: 600; }
+.why-desc { font-size: 13px; color: #888; margin-top: 2px; }
+.coupon-header { display: inline-flex; align-items: center; gap: 8px; }
+.coupon-list { min-height: 80px; }
+.coupon-card {
+  display: flex; align-items: stretch; overflow: hidden;
+  border: 1px solid #ffd9b3; border-radius: 12px; background: #fff;
+  margin-bottom: 10px; cursor: pointer; box-shadow: 0 2px 8px rgba(255, 115, 21, 0.08);
+}
+.coupon-card:last-child { margin-bottom: 0; }
+.coupon-left {
+  width: 100px; flex-shrink: 0; text-align: center; padding: 14px 6px;
+  background: linear-gradient(135deg, var(--brand), #ff9a4d); color: #fff;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.coupon-discount { font-size: 20px; font-weight: 700; line-height: 1.1; }
+.coupon-threshold { font-size: 11px; opacity: 0.92; margin-top: 4px; }
+.coupon-right { flex: 1; padding: 12px 12px; display: flex; flex-direction: column; justify-content: center; }
+.coupon-name-row { display: flex; align-items: center; gap: 8px; }
+.coupon-name { font-size: 14px; font-weight: 600; color: #333; }
+.coupon-shop { font-size: 12px; color: #999; margin-top: 4px; }
 .plan-list { display: flex; gap: 12px; }
 .plan-card {
   position: relative; flex: 1; padding: 22px 14px 16px; text-align: center;

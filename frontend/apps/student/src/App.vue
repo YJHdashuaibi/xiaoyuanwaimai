@@ -1,12 +1,23 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { useUserStore, DEFAULT_AVATAR } from '@xywm/shared'
+import { useUserStore, DEFAULT_AVATAR, authApi } from '@xywm/shared'
 
 const route = useRoute()
 const userStore = useUserStore()
 // 登录/注册页不显示底部导航
 const showTabbar = computed(() => !['login', 'register'].includes(route.name))
+
+// 挂载时从后端静默同步最新个人资料，确保刷新后展示数据库真实值（资料持久化兜底）
+onMounted(async () => {
+  if (!userStore.isLoggedIn) return
+  try {
+    const info = await authApi.getMyInfo()
+    userStore.setUserInfo(info)
+  } catch (e) {
+    /* token 失效等由请求拦截器统一处理 */
+  }
+})
 </script>
 
 <template>
