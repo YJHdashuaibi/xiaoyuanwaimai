@@ -62,7 +62,14 @@ public enum ResultCode {
 
     // ============ 投诉（M08） ============
     COMPLAINT_NOT_FOUND(1701, "投诉不存在"),
-    COMPLAINT_STATUS_ERROR(1702, "投诉状态不允许当前操作（如重复处理）");
+    COMPLAINT_STATUS_ERROR(1702, "投诉状态不允许当前操作（如重复处理）"),
+
+    // ============ 优惠券（B-05） ============
+    COUPON_NOT_FOUND(1801, "优惠券不存在或已删除"),
+    COUPON_NOT_USABLE(1802, "优惠券不满足使用条件"),
+
+    // ============ 会员（B-10） ============
+    MEMBER_CYCLE_INVALID(1901, "会员套餐类型非法");
 
     private final int code;
     private final String message;

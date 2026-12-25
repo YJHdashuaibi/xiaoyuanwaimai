@@ -30,8 +30,17 @@ public class OrderDetailVO {
     /** 配送费（分） */
     private Long deliveryFee;
 
+    /** 优惠券名称快照（未用券为 null，B-05） */
+    private String couponName;
+
+    /** 优惠金额（分），即满减减免额 */
+    private Long couponDiscount;
+
     /** 状态机六态 */
     private String status;
+
+    /** 配送优先级：1=会员优先配送（B-10） 0=普通 */
+    private Integer priority;
 
     /** SELF_DELIVERY(自送)/SELF_PICKUP(自取) */
     private String deliveryType;

@@ -85,7 +85,7 @@ const router = createRouter({
 })
 
 // 全局前置守卫：除登录/注册/首页/详情外需登录（接口设计文档 §1.2 认证拦截）
-const needAuth = ['cart', 'checkout', 'payment', 'orders', 'orderDetail', 'reviewCreate', 'complaints', 'complaintCreate', 'addresses', 'mine']
+const needAuth = ['cart', 'checkout', 'payment', 'orders', 'orderDetail', 'reviewCreate', 'complaints', 'complaintCreate', 'addresses', 'member', 'mine']
 
 router.beforeEach((to) => {
   const userStore = useUserStore()

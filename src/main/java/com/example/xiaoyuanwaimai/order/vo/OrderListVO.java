@@ -30,6 +30,9 @@ public class OrderListVO {
     /** 状态机六态 */
     private String status;
 
+    /** 配送优先级：1=会员优先配送（B-10） 0=普通 */
+    private Integer priority;
+
     /** 创建时间 yyyy-MM-dd HH:mm:ss */
     private String createTime;
 

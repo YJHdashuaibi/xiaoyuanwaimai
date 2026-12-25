@@ -69,7 +69,8 @@ public class MerchantOrderServiceImpl implements MerchantOrderService {
         LambdaQueryWrapper<Orders> wrapper = new LambdaQueryWrapper<Orders>()
                 .eq(Orders::getShopId, shop.getId());
         applyMerchantStatusFilter(wrapper, status);
-        wrapper.orderByDesc(Orders::getCreateTime).orderByDesc(Orders::getId);
+        // 会员优先配送（B-10）：priority=1 会员订单置顶展示，同优先级内按下单时间倒序
+        wrapper.orderByDesc(Orders::getPriority).orderByDesc(Orders::getCreateTime).orderByDesc(Orders::getId);
         Page<Orders> p = ordersMapper.selectPage(new Page<>(safePage, safeSize), wrapper);
         if (p.getRecords().isEmpty()) {
             return new PageResult<>(p.getTotal(), safePage, safeSize, List.of());

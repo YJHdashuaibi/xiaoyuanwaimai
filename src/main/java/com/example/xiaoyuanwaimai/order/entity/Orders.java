@@ -44,13 +44,25 @@ public class Orders {
     /** SELF_DELIVERY(商家自送)/SELF_PICKUP(自取)（FR-07-03） */
     private String deliveryType;
 
+    /** 配送优先级：1=会员优先配送（B-10，下单时按会员身份快照置 1） 0=普通 */
+    private Integer priority;
+
     /** 菜品小计（分 = Σ明细 subtotal） */
     private Long dishAmount;
 
     /** 配送费（分） */
     private Long deliveryFee;
 
-    /** 实付总额（分 = dish_amount + delivery_fee，NFR-09） */
+    /** 使用的优惠券 → coupon.id（无券为 NULL） */
+    private Long couponId;
+
+    /** 优惠券名称快照（FR-06-03 快照原则） */
+    private String couponName;
+
+    /** 优惠金额（分），即满减减免额 */
+    private Long couponDiscount;
+
+    /** 实付总额（分 = dish_amount + delivery_fee - coupon_discount，NFR-09） */
     private Long totalAmount;
 
     /** 状态机六态，见 OrderStateConstant */

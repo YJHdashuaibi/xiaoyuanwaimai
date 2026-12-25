@@ -63,8 +63,13 @@ const accept = async (row) => {
 
       <div v-loading="loading">
         <el-table :data="records" stripe>
-          <el-table-column label="订单号" width="200">
-            <template #default="{ row }"><span class="mono">{{ row.orderNo }}</span></template>
+          <el-table-column label="订单号" width="210">
+            <template #default="{ row }">
+              <div class="order-no-cell">
+                <el-tag v-if="row.priority === 1" type="warning" effect="dark" size="small" title="会员订单优先配送">优先</el-tag>
+                <span class="mono">{{ row.orderNo }}</span>
+              </div>
+            </template>
           </el-table-column>
           <el-table-column label="内容" min-width="200">
             <template #default="{ row }">
@@ -104,5 +109,6 @@ const accept = async (row) => {
 
 <style scoped>
 .mono { font-family: Consolas, monospace; font-size: 13px; }
+.order-no-cell { display: flex; align-items: center; gap: 6px; }
 .pager { justify-content: flex-end; margin-top: 12px; }
 </style>

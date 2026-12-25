@@ -12,6 +12,7 @@ const menus = [
   { index: '/apply', title: '入驻申请', icon: 'DocumentChecked' },
   { index: '/shop', title: '店铺管理', icon: 'Shop' },
   { index: '/menu', title: '菜单管理', icon: 'Dish' },
+  { index: '/coupon', title: '优惠券管理', icon: 'Ticket' },
   { index: '/orders', title: '订单管理', icon: 'List' },
   { index: '/profile', title: '账号设置', icon: 'User' }
 ]

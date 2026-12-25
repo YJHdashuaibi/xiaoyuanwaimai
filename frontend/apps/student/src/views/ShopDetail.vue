@@ -2,11 +2,11 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { useUserStore, marketApi, reviewApi, fenToYuanNum, SHOP_CATEGORY_MAP } from '@xywm/shared'
+import { useUserStore, marketApi, reviewApi, couponApi, fenToYuanNum, SHOP_CATEGORY_MAP } from '@xywm/shared'
 
 /**
- * 商家详情（FR-05-04/05，接口清单 35/36/55）
- * 展示商家信息、菜单分类+菜品、评价列表；加入购物车
+ * 商家详情（FR-05-04/05，接口清单 35/36/55，B-05 优惠券展示）
+ * 展示商家信息、满减优惠券、菜单分类+菜品、评价列表；加入购物车
  */
 const route = useRoute()
 const router = useRouter()
@@ -16,6 +16,7 @@ const shopId = Number(route.params.id)
 const shop = ref(null)
 const menu = ref([])
 const reviews = ref([])
+const coupons = ref([])
 const loading = ref(false)
 
 const activeCategory = ref('')
@@ -68,6 +69,8 @@ const fetchDetail = async () => {
     // 评价（分页 records）
     const reviewRes = await reviewApi.getShopReviews(shopId)
     reviews.value = (reviewRes && reviewRes.records) || []
+    // 优惠券（B-05）：仅生效中且在活动期内
+    coupons.value = await couponApi.getShopCoupons(shopId)
   } catch (e) {
     ElMessage.error('商家不存在或已下架')
   } finally {
@@ -108,6 +111,23 @@ onMounted(fetchDetail)
             <span>约 {{ shop.estimatedDeliveryMin }} 分钟</span>
           </div>
           <div v-if="shop.notices" class="notice">公告：{{ shop.notices }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 满减优惠券（B-05） -->
+    <div v-if="shop && coupons.length" class="coupon-section">
+      <div v-for="c in coupons" :key="c.id" class="coupon-card">
+        <div class="coupon-left">
+          <span class="coupon-discount">¥{{ fenToYuanNum(c.discount) }}</span>
+          <span class="coupon-threshold">{{ c.threshold > 0 ? `满 ¥${fenToYuanNum(c.threshold)} 可用` : '无门槛' }}</span>
+        </div>
+        <div class="coupon-right">
+          <div class="coupon-name-row">
+            <div class="coupon-name">{{ c.name }}</div>
+            <el-tag v-if="c.memberOnly === 1" size="small" type="warning" effect="dark">会员专享</el-tag>
+          </div>
+          <div class="coupon-tip">下单时可享受满减</div>
         </div>
       </div>
     </div>
@@ -211,6 +231,22 @@ onMounted(fetchDetail)
 .tags { display: flex; gap: 6px; margin-bottom: 6px; }
 .meta { display: flex; flex-wrap: wrap; gap: 10px; color: #666; font-size: 13px; }
 .notice { color: #ff7315; font-size: 12px; margin-top: 6px; }
+.coupon-section { display: flex; gap: 8px; margin: 0 0 12px; overflow-x: auto; padding-bottom: 2px; }
+.coupon-card {
+  flex-shrink: 0; display: flex; align-items: stretch;
+  background: linear-gradient(135deg, #fff4e6, #ffe1c2);
+  border: 1px solid #ffd9a8; border-radius: 10px; overflow: hidden;
+}
+.coupon-left {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 10px 12px; background: #ff7315; color: #fff; min-width: 86px;
+}
+.coupon-discount { font-size: 20px; font-weight: 700; line-height: 1.2; }
+.coupon-threshold { font-size: 11px; opacity: 0.9; margin-top: 2px; }
+.coupon-right { padding: 10px 12px; display: flex; flex-direction: column; justify-content: center; }
+.coupon-name-row { display: flex; align-items: center; gap: 6px; }
+.coupon-name { font-size: 14px; font-weight: 600; color: #5a3a1a; }
+.coupon-tip { font-size: 12px; color: #b07a3a; margin-top: 2px; }
 .shop-content { display: flex; gap: 12px; }
 .category-bar { width: 90px; flex-shrink: 0; }
 .category-item { padding: 10px 6px; background: #fff; border-radius: 6px; margin-bottom: 6px; text-align: center; font-size: 13px; cursor: pointer; }

@@ -57,7 +57,12 @@
         </div>
       </div>
 
-      <p class="footer-note">如需单独访问某端：学生端 8081 / 商家端 8082 / 管理端 8083</p>
+      <div class="footer-note">
+        <span class="footer-label">快速进入：</span>
+        <a v-for="end in quickEnds" :key="end.url" class="quick-link" href="javascript:void(0)" @click="goEnd(end.url)">
+          {{ end.name }}
+        </a>
+      </div>
     </div>
   </div>
 </template>
@@ -94,6 +99,16 @@ const ROLE_HOME = {
   ADMIN: 'http://localhost:8083/'
 }
 const roleNameMap = { STUDENT: '学生端', MERCHANT: '商家端', ADMIN: '管理端' }
+
+// 底部快速入口：复用 ROLE_HOME 地址，同标签页跳转，避免多开标签
+const quickEnds = [
+  { name: '学生端', url: ROLE_HOME.STUDENT },
+  { name: '商家端', url: ROLE_HOME.MERCHANT },
+  { name: '管理端', url: ROLE_HOME.ADMIN }
+]
+function goEnd(url) {
+  window.location.href = url
+}
 
 // 解析目标地址：按角色进入对应端；若携带合法的 redirect（与角色对应端同源）则回到具体页面
 function resolveTarget(role) {
@@ -300,7 +315,30 @@ body {
 .tip-rows > div:nth-child(2) .tip-label { color: #fa8c16; }
 .tip-rows > div:nth-child(3) .tip-label { color: #722ed1; }
 
-.footer-note { margin-top: 30px; color: rgba(255, 255, 255, 0.55); font-size: 13px; }
+.footer-note {
+  margin-top: 30px;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.footer-label { color: rgba(255, 255, 255, 0.55); }
+.quick-link {
+  color: #a8c4ff;
+  text-decoration: none;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(168, 196, 255, 0.35);
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.quick-link:hover {
+  background: rgba(168, 196, 255, 0.16);
+  color: #fff;
+  border-color: rgba(168, 196, 255, 0.7);
+}
 @media (max-width: 520px) {
   .login-card { width: 100%; }
 }

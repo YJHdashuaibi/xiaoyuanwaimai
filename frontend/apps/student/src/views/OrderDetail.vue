@@ -105,6 +105,9 @@ const handleReceive = async () => {
         </div>
         <div class="amount-row"><span>小计</span><span>¥{{ fenToYuanNum(order.dishAmount) }}</span></div>
         <div class="amount-row"><span>配送费</span><span>¥{{ fenToYuanNum(order.deliveryFee) }}</span></div>
+        <div class="amount-row saving" v-if="order.couponDiscount > 0">
+          <span>优惠券（{{ order.couponName }}）</span><span>-¥{{ fenToYuanNum(order.couponDiscount) }}</span>
+        </div>
         <div class="amount-row total"><span>实付</span><span>¥{{ fenToYuanNum(order.totalAmount) }}</span></div>
       </el-card>
     </div>
@@ -141,6 +144,7 @@ const handleReceive = async () => {
 .kv span:first-child { color: #999; }
 .item-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; }
 .amount-row { display: flex; justify-content: space-between; padding: 4px 0; color: #666; font-size: 13px; }
+.amount-row.saving { color: #ff7315; }
 .amount-row.total { color: #ff7315; font-weight: 600; font-size: 15px; }
 .bottom-bar {
   position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%);

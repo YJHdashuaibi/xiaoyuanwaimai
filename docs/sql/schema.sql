@@ -222,7 +222,10 @@ CREATE TABLE `orders` (
     `delivery_type`    VARCHAR(20)  NOT NULL DEFAULT 'SELF_DELIVERY' COMMENT 'SELF_DELIVERY(商家自送)/SELF_PICKUP(自取)（FR-07-03）',
     `dish_amount`      BIGINT       NOT NULL COMMENT '菜品小计（分 = Σ明细 subtotal）',
     `delivery_fee`     BIGINT       NOT NULL DEFAULT 0 COMMENT '配送费（分）',
-    `total_amount`     BIGINT       NOT NULL COMMENT '实付总额（分 = dish_amount + delivery_fee）',
+    `coupon_id`        BIGINT       NULL COMMENT '使用的优惠券 → coupon.id（无券为 NULL）',
+    `coupon_name`      VARCHAR(50)  NULL COMMENT '优惠券名称快照（FR-06-03 快照原则）',
+    `coupon_discount`  BIGINT       NOT NULL DEFAULT 0 COMMENT '优惠金额（分），即满减减免额',
+    `total_amount`     BIGINT       NOT NULL COMMENT '实付总额（分 = dish_amount + delivery_fee - coupon_discount）',
     `status`           VARCHAR(30)  NOT NULL DEFAULT 'PENDING_PAYMENT' COMMENT '状态机六态，见文档',
     `version`          INT          NOT NULL DEFAULT 0 COMMENT '乐观锁版本（D-08，防并发流转）',
     `pay_time`         DATETIME     NULL COMMENT '支付成功时间',
@@ -357,6 +360,45 @@ CREATE TABLE `admin_operation_log` (
     KEY `idx_admin_op_log_operator` (`operator_id`, `create_time`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '管理操作日志表';
 
+-- ---------------------------------------------------------------------
+-- 5.17 coupon 商家满减优惠券表（B-05 满减/优惠券，M04 商家发布 / M05 学生端展示）
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `coupon`;
+CREATE TABLE `coupon` (
+    `id`          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `shop_id`     BIGINT       NOT NULL COMMENT '所属店铺 → shop.id',
+    `name`        VARCHAR(50)  NOT NULL COMMENT '优惠券名称（如"新人满减券"）',
+    `threshold`   BIGINT       NOT NULL DEFAULT 0 COMMENT '使用门槛（分）：订单满多少可用',
+    `discount`    BIGINT       NOT NULL DEFAULT 0 COMMENT '优惠金额（分）：满减减免多少',
+    `member_only` TINYINT      NOT NULL DEFAULT 0 COMMENT '1=会员专享券 0=普通券（B-10，非会员不可使用）',
+    `status`      TINYINT      NOT NULL DEFAULT 1 COMMENT '1=生效中 0=已停用（商家可下架）',
+    `start_time`  DATETIME     NULL COMMENT '活动开始时间（可空=立即生效）',
+    `end_time`    DATETIME     NULL COMMENT '活动结束时间（可空=长期有效）',
+    `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    `deleted`     TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+    PRIMARY KEY (`id`),
+    KEY `idx_coupon_shop` (`shop_id`, `status`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '商家满减优惠券表';
+
+-- ---------------------------------------------------------------------
+-- 5.18 membership 会员开通记录表（B-10）
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `membership`;
+CREATE TABLE `membership` (
+    `id`          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `user_id`     BIGINT       NOT NULL COMMENT '会员用户 → user.id（一个用户多条开通历史，最新一条为当前态）',
+    `cycle_type`  VARCHAR(10)  NOT NULL DEFAULT 'MONTH' COMMENT '套餐类型：MONTH=月度(30天) YEAR=年度(365天)',
+    `start_time`  DATETIME     NOT NULL COMMENT '本次生效起始时间',
+    `end_time`    DATETIME     NOT NULL COMMENT '本次生效结束时间（status=1 且 end_time > now 视为有效会员）',
+    `status`      TINYINT      NOT NULL DEFAULT 1 COMMENT '1=生效中 0=已失效（续期时历史记录统一置 0）',
+    `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    `deleted`     TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+    PRIMARY KEY (`id`),
+    KEY `idx_membership_user` (`user_id`, `status`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '会员开通记录表（B-10）';
+
 -- =====================================================================
--- 初始化完成提示：已按《数据库设计文档》建 16 张表
+-- 初始化完成提示：已按《数据库设计文档》建 17 张表（含 B-10 扩展 membership）
 -- =====================================================================

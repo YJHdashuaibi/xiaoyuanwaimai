@@ -2,11 +2,11 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { marketApi, orderApi, authApi, genOrderNo, fenToYuanNum, DELIVERY_TYPE_MAP } from '@xywm/shared'
+import { marketApi, orderApi, authApi, couponApi, memberApi, genOrderNo, fenToYuanNum, DELIVERY_TYPE_MAP } from '@xywm/shared'
 
 /**
- * 提交订单（FR-06-03/04，接口清单 43）
- * 从购物车取所选店铺商品 → 选地址 → 提交通道（幂等键 orderNo）
+ * 提交订单（FR-06-03/04，接口清单 43；B-05 支持满减券抵扣）
+ * 从购物车取所选店铺商品 → 选地址 → 可选满减券（券门槛按菜金判定）→ 提交通道（幂等键 orderNo）
  */
 const router = useRouter()
 const loading = ref(false)
@@ -15,6 +15,8 @@ const submitting = ref(false)
 const cart = ref([])
 const addresses = ref([])
 const currentShop = ref(null)
+const coupons = ref([])
+const selectedCouponId = ref(0)
 const form = ref({
   shopId: null,
   addressId: null,
@@ -31,9 +33,16 @@ const onMountedData = async () => {
     ])
     cart.value = cartData || []
     addresses.value = addrData || []
+    // 会员状态（B-10）：非会员不可使用会员专享券
+    memberApi.getMyMember().then((m) => { memberInfo.value = m }).catch(() => {})
     if (cart.value.length) {
       form.value.shopId = cart.value[0].shopId
-      currentShop.value = await marketApi.getShopDetail(form.value.shopId)
+      const [shop, couponList] = await Promise.all([
+        marketApi.getShopDetail(form.value.shopId),
+        couponApi.getShopCoupons(form.value.shopId).catch(() => [])
+      ])
+      currentShop.value = shop
+      coupons.value = couponList || []
     }
     const def = addresses.value.find((a) => a.defaultFlag === 1)
     form.value.addressId = def ? def.id : (addresses.value[0]?.id ?? null)
@@ -54,7 +63,13 @@ const dishAmount = computed(() => {
   return currentGroup.value.items.reduce((s, i) => s + i.dishPrice * i.quantity, 0)
 })
 const deliveryFee = computed(() => (form.value.deliveryType === 'SELF_PICKUP' ? 0 : (currentShop.value?.deliveryFee || 0)))
-const totalAmount = computed(() => dishAmount.value + deliveryFee.value)
+// 券门槛按菜品金额 dishAmount 判定（与后端 requireUsableCoupon 一致），未达门槛的券禁用
+const selectedCoupon = computed(() => coupons.value.find((c) => c.id === selectedCouponId.value) || null)
+const couponDiscount = computed(() => {
+  if (!selectedCoupon.value) return 0
+  return Math.min(selectedCoupon.value.discount, dishAmount.value + deliveryFee.value)
+})
+const totalAmount = computed(() => dishAmount.value + deliveryFee.value - couponDiscount.value)
 
 const submitOrder = async () => {
   if (!form.value.addressId) {
@@ -73,6 +88,8 @@ const submitOrder = async () => {
       addressId: form.value.addressId,
       remark: form.value.remark || undefined,
       deliveryType: form.value.deliveryType,
+      // B-05：selectedCouponId=0 表示不使用优惠券
+      couponId: selectedCouponId.value > 0 ? selectedCouponId.value : undefined,
       items: currentGroup.value.items.map((i) => ({ dishId: i.dishId, quantity: i.quantity }))
     })
     // 下单成功跳支付页
@@ -118,6 +135,25 @@ const submitOrder = async () => {
         <div class="fee-tip" v-if="form.deliveryType === 'SELF_PICKUP'">自取免配送费</div>
       </el-card>
 
+      <!-- 优惠券（B-05：满减券可选其一） -->
+      <el-card v-if="coupons.length" class="section" shadow="never">
+        <template #header><span>优惠券</span></template>
+        <el-radio-group v-model="selectedCouponId" class="coupon-group">
+          <el-radio :value="0" border class="coupon-item">不使用优惠券</el-radio>
+          <el-radio v-for="c in coupons" :key="c.id" :value="c.id" border class="coupon-item"
+            :disabled="c.threshold > dishAmount">
+            <div class="coupon-row">
+              <span class="coupon-name">{{ c.name }}</span>
+              <span class="coupon-rule"><b>¥{{ fenToYuanNum(c.discount) }}</b>
+                {{ c.threshold > 0 ? `满 ¥${fenToYuanNum(c.threshold)} 可用` : '无门槛' }}</span>
+            </div>
+            <div v-if="c.threshold > dishAmount" class="coupon-tip">
+              还差 ¥{{ fenToYuanNum(c.threshold - dishAmount) }} 可用
+            </div>
+          </el-radio>
+        </el-radio-group>
+      </el-card>
+
       <!-- 商品明细 -->
       <el-card class="section" shadow="never">
         <template #header><span>商品明细（{{ currentGroup?.shopName || '购物车' }}）</span></template>
@@ -134,6 +170,10 @@ const submitOrder = async () => {
           <div class="amount-row">
             <span>配送费</span>
             <span>¥{{ fenToYuanNum(deliveryFee) }}</span>
+          </div>
+          <div class="amount-row saving" v-if="couponDiscount > 0">
+            <span>优惠券（{{ selectedCoupon.name }}）</span>
+            <span>-¥{{ fenToYuanNum(couponDiscount) }}</span>
           </div>
         </div>
         <el-empty v-else description="购物车为空" :image-size="60" />
@@ -164,6 +204,14 @@ const submitOrder = async () => {
 .detail { color: #666; font-size: 13px; }
 .default-tag { margin-left: 4px; }
 .fee-tip { color: #67c23a; font-size: 12px; margin-top: 8px; }
+.coupon-group { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.coupon-item { height: auto; padding: 10px; line-height: 1.6; white-space: normal; }
+.coupon-item :deep(.el-radio__label) { white-space: normal; }
+.coupon-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+.coupon-name { font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.coupon-rule b { color: #ff7315; margin-right: 4px; }
+.coupon-tip { color: #999; font-size: 12px; }
+.amount-row.saving { color: #ff7315; }
 .item-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; font-size: 14px; }
 .item-name { flex: 1; }
 .item-amount { color: #333; font-weight: 500; }

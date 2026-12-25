@@ -70,7 +70,10 @@ public class OrderAssembler {
         vo.setTotalAmount(order.getTotalAmount());
         vo.setDishAmount(order.getDishAmount());
         vo.setDeliveryFee(order.getDeliveryFee());
+        vo.setCouponName(order.getCouponName());
+        vo.setCouponDiscount(order.getCouponDiscount());
         vo.setStatus(order.getStatus());
+        vo.setPriority(order.getPriority());
         vo.setDeliveryType(order.getDeliveryType());
         vo.setReceiverName(order.getReceiverName());
         vo.setReceiverPhone(PhoneMaskUtil.mask(order.getReceiverPhone()));

@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { useUserStore, authApi, PORTAL_ORIGIN, DEFAULT_AVATAR } from '@xywm/shared'
+import { useUserStore, authApi, memberApi, PORTAL_ORIGIN, DEFAULT_AVATAR } from '@xywm/shared'
 import { ImageUpload } from '@xywm/fe/components'
 
 /**
@@ -13,6 +13,7 @@ const router = useRouter()
 const userStore = useUserStore()
 
 const userInfo = ref(null)
+const memberInfo = ref(null)
 const profileDialog = ref(false)
 const pwdDialog = ref(false)
 const profileForm = ref({ nickname: '', avatar: '' })
@@ -23,7 +24,12 @@ const fetchInfo = async () => {
     userInfo.value = await authApi.getMyInfo()
   } catch (e) { /* 拦截器已提示 */ }
 }
-onMounted(fetchInfo)
+const fetchMember = async () => {
+  try {
+    memberInfo.value = await memberApi.getMyMember()
+  } catch (e) { /* 拦截器已提示 */ }
+}
+onMounted(() => { fetchInfo(); fetchMember() })
 
 const openProfile = () => {
   profileForm.value = {
@@ -94,6 +100,20 @@ const goPortal = () => { window.location.href = PORTAL_ORIGIN }
         <div class="phone">{{ userInfo?.phone || '-' }}</div>
       </div>
       <el-button v-if="userStore.isLoggedIn" size="small" round @click="openProfile">编辑资料</el-button>
+    </div>
+
+    <!-- 会员入口（B-10） -->
+    <div class="member-entry" :class="{ active: memberInfo?.active }" @click="router.push('/member')">
+      <el-icon :size="24"><Medal /></el-icon>
+      <div class="member-entry-info">
+        <div class="member-entry-title">校园外卖会员</div>
+        <div class="member-entry-desc">
+          {{ memberInfo?.active
+            ? `生效中 · ${memberInfo.cycleType === 'YEAR' ? '年度' : '月度'}会员 · ${(memberInfo.endTime || '').replace('T', ' ').slice(0, 10)} 到期`
+            : '开通会员享专享优惠券与优先配送' }}
+        </div>
+      </div>
+      <el-icon class="arrow"><ArrowRight /></el-icon>
     </div>
 
     <el-card class="menu-card" shadow="never">
@@ -178,6 +198,18 @@ const goPortal = () => { window.location.href = PORTAL_ORIGIN }
 .nickname { font-size: 18px; font-weight: 600; }
 .phone { font-size: 13px; opacity: .85; margin-top: 2px; }
 .menu-card { margin-top: 12px; box-shadow: var(--shadow-card); }
+.member-entry {
+  display: flex; align-items: center; gap: 12px;
+  margin-top: 12px; padding: 16px 14px; border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, #2b2b33, #43434d); color: #fff; cursor: pointer;
+  box-shadow: var(--shadow-card); transition: transform 0.2s, opacity 0.2s;
+}
+.member-entry.active { background: linear-gradient(135deg, #d6a441, #f0c75e); }
+.member-entry:active { transform: scale(0.99); opacity: 0.9; }
+.member-entry-info { flex: 1; }
+.member-entry-title { font-size: 16px; font-weight: 700; }
+.member-entry-desc { font-size: 12px; opacity: 0.9; margin-top: 3px; }
+.member-entry .arrow { color: rgba(255, 255, 255, 0.8); }
 .menu-item {
   display: flex; align-items: center; gap: 12px; padding: 14px 8px;
   font-size: 15px; cursor: pointer; border-bottom: 1px solid #f5f5f5;

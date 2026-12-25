@@ -36,6 +36,9 @@ public class SubmitOrderForm {
     /** 默认 SELF_DELIVERY 商家自送 / SELF_PICKUP 自取 */
     private String deliveryType;
 
+    /** 使用的优惠券 id（可空=不使用优惠券，B-05） */
+    private Long couponId;
+
     /** 下单明细 */
     @NotEmpty(message = "items 不能为空")
     @Size(max = 50, message = "items 数量超限")

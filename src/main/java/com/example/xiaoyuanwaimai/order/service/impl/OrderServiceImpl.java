@@ -10,6 +10,8 @@ import com.example.xiaoyuanwaimai.common.constant.StatusConstant;
 import com.example.xiaoyuanwaimai.common.exception.BizException;
 import com.example.xiaoyuanwaimai.common.result.PageResult;
 import com.example.xiaoyuanwaimai.common.result.ResultCode;
+import com.example.xiaoyuanwaimai.coupon.entity.Coupon;
+import com.example.xiaoyuanwaimai.coupon.mapper.CouponMapper;
 import com.example.xiaoyuanwaimai.menu.entity.Dish;
 import com.example.xiaoyuanwaimai.menu.mapper.DishMapper;
 import com.example.xiaoyuanwaimai.order.assembler.OrderAssembler;
@@ -36,6 +38,7 @@ import com.example.xiaoyuanwaimai.shop.entity.Shop;
 import com.example.xiaoyuanwaimai.shop.mapper.ShopMapper;
 import com.example.xiaoyuanwaimai.user.entity.UserAddress;
 import com.example.xiaoyuanwaimai.user.mapper.UserAddressMapper;
+import com.example.xiaoyuanwaimai.user.service.MemberService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -73,6 +76,8 @@ public class OrderServiceImpl implements OrderService {
     private final DishMapper dishMapper;
     private final ShopMapper shopMapper;
     private final UserAddressMapper userAddressMapper;
+    private final CouponMapper couponMapper;
+    private final MemberService memberService;
     private final OrderAssembler orderAssembler;
 
     @Override
@@ -128,12 +133,28 @@ public class OrderServiceImpl implements OrderService {
         if (address == null || !address.getUserId().equals(userId)) {
             throw new BizException(ResultCode.BAD_REQUEST, "收货地址无效");
         }
-        // 4. 金额强一致：totalAmount = dish_amount + delivery_fee（NFR-09）；自取配送费=0（FR-07-03）
+        // 4. 金额强一致：totalAmount = dish_amount + delivery_fee - coupon_discount（NFR-09）；自取配送费=0（FR-07-03）
         long deliveryFee = DeliveryTypeConstant.SELF_PICKUP.equals(deliveryType) ? 0L
                 : (shop.getDeliveryFee() == null ? 0L : shop.getDeliveryFee());
-        long totalAmount = dishAmount + deliveryFee;
-        if (totalAmount < shop.getMinPrice()) {
+        // 4.1 满减优惠券（B-05）：可选 couponId，校验券属于本店/生效/活动期内/订单达标，快照优惠信息
+        long couponDiscount = 0L;
+        Long couponId = null;
+        String couponName = null;
+        if (form.getCouponId() != null) {
+            Coupon coupon = requireUsableCoupon(userId, form.getCouponId(), shop.getId(), dishAmount);
+            couponId = coupon.getId();
+            couponName = coupon.getName();
+            couponDiscount = Math.min(coupon.getDiscount(), dishAmount + deliveryFee);
+        }
+        // 起送价以券前金额（菜品+配送费）为准（B-05：满减不影响起送门槛）
+        long beforeCouponAmount = dishAmount + deliveryFee;
+        if (beforeCouponAmount < shop.getMinPrice()) {
             throw new BizException(ResultCode.BELOW_MIN_PRICE);
+        }
+        long totalAmount = beforeCouponAmount - couponDiscount;
+        if (totalAmount < 0L) {
+            // 极端兜底：券额超过应付时不倒找，实付归零
+            totalAmount = 0L;
         }
         // 5. 落单 + 快照明细 + 状态日志（本地事务，§5.3）
         Orders order = new Orders();
@@ -145,8 +166,13 @@ public class OrderServiceImpl implements OrderService {
         order.setReceiverAddress(address.getDetail());
         order.setRemark(form.getRemark());
         order.setDeliveryType(deliveryType);
+        // 会员优先配送（B-10）：下单时按会员身份快照 priority=1，商家端优先展示与处理
+        order.setPriority(memberService.isActive(userId) ? 1 : 0);
         order.setDishAmount(dishAmount);
         order.setDeliveryFee(deliveryFee);
+        order.setCouponId(couponId);
+        order.setCouponName(couponName);
+        order.setCouponDiscount(couponDiscount);
         order.setTotalAmount(totalAmount);
         order.setStatus(OrderStateConstant.PENDING_PAYMENT);
         order.setVersion(0);
@@ -338,6 +364,38 @@ public class OrderServiceImpl implements OrderService {
         return !now.isBefore(open) && !now.isAfter(close);
     }
 
+    /**
+     * 校验优惠券可用性（B-05，B-10 会员专享券）：
+     * 存在且未删除 → 属于本店 → 生效中 → 活动期内 → 订单菜金达到使用门槛 → 会员专享券须为有效会员
+     * 券门槛按菜品金额 dishAmount 判定（不含配送费）
+     */
+    private Coupon requireUsableCoupon(Long userId, Long couponId, Long shopId, Long dishAmount) {
+        Coupon coupon = couponMapper.selectById(couponId);
+        if (coupon == null) {
+            throw new BizException(ResultCode.COUPON_NOT_FOUND);
+        }
+        if (!coupon.getShopId().equals(shopId)) {
+            throw new BizException(ResultCode.COUPON_NOT_USABLE, "该优惠券不属于当前商家");
+        }
+        if (!StatusConstant.ENABLED.equals(coupon.getStatus())) {
+            throw new BizException(ResultCode.COUPON_NOT_USABLE, "该优惠券未生效");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (coupon.getStartTime() != null && now.isBefore(coupon.getStartTime())) {
+            throw new BizException(ResultCode.COUPON_NOT_USABLE, "优惠券活动尚未开始");
+        }
+        if (coupon.getEndTime() != null && now.isAfter(coupon.getEndTime())) {
+            throw new BizException(ResultCode.COUPON_NOT_USABLE, "优惠券活动已结束");
+        }
+        if (coupon.getThreshold() > 0 && dishAmount < coupon.getThreshold()) {
+            throw new BizException(ResultCode.COUPON_NOT_USABLE, "订单未达到优惠券使用门槛");
+        }
+        if (Integer.valueOf(1).equals(coupon.getMemberOnly()) && !memberService.isActive(userId)) {
+            throw new BizException(ResultCode.COUPON_NOT_USABLE, "该优惠券为会员专享券，开通会员后可使用");
+        }
+        return coupon;
+    }
+
     private void writeStatusLog(Long orderId, String from, String to, String action, String operatorType,
                                 Long operatorId, String remark) {
         OrderStatusLog log = new OrderStatusLog();
@@ -357,6 +415,9 @@ public class OrderServiceImpl implements OrderService {
         vo.setOrderNo(order.getOrderNo());
         vo.setDishAmount(order.getDishAmount());
         vo.setDeliveryFee(order.getDeliveryFee());
+        vo.setCouponId(order.getCouponId());
+        vo.setCouponName(order.getCouponName());
+        vo.setCouponDiscount(order.getCouponDiscount());
         vo.setTotalAmount(order.getTotalAmount());
         vo.setStatus(order.getStatus());
         vo.setCreateTime(order.getCreateTime() == null ? null

@@ -2,6 +2,8 @@ package com.example.xiaoyuanwaimai.market.controller;
 
 import com.example.xiaoyuanwaimai.common.result.PageResult;
 import com.example.xiaoyuanwaimai.common.result.Result;
+import com.example.xiaoyuanwaimai.coupon.service.CouponService;
+import com.example.xiaoyuanwaimai.coupon.vo.CouponVO;
 import com.example.xiaoyuanwaimai.market.service.MarketService;
 import com.example.xiaoyuanwaimai.market.vo.DishSearchItemVO;
 import com.example.xiaoyuanwaimai.market.vo.ShopDetailVO;
@@ -15,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 /**
  * 浏览检索接口（M05，接口清单 34~37，面向登录用户只读）
  * 角色边界：/api/market/** 允许学生/商家/管理员登录后浏览（系统设计文档 §4.3）
@@ -27,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MarketController {
 
     private final MarketService marketService;
+    private final CouponService couponService;
 
     /** 34 商家列表：关键词/分类/区域/排序 + 分页 */
     @GetMapping("/shop")
@@ -50,6 +55,12 @@ public class MarketController {
     @GetMapping("/shop/{id}/menu")
     public Result<ShopMenuVO> shopMenu(@PathVariable Long id) {
         return Result.success(marketService.getShopMenu(id));
+    }
+
+    /** 商家优惠券列表（B-05）：仅返回生效中且在活动期内的满减券 */
+    @GetMapping("/shop/{id}/coupons")
+    public Result<List<CouponVO>> shopCoupons(@PathVariable Long id) {
+        return Result.success(couponService.listActiveByShopId(id));
     }
 
     /** 37 菜品搜索（关键词必填，仅营业中店铺的在架菜品） */

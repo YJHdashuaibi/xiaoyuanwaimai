@@ -43,6 +43,12 @@ const routes = [
         meta: { title: '菜单管理' }
       },
       {
+        path: '/coupon',
+        name: 'coupon',
+        component: () => import('../views/CouponManage.vue'),
+        meta: { title: '优惠券管理' }
+      },
+      {
         path: '/orders',
         name: 'merchantOrders',
         component: () => import('../views/Orders.vue'),
